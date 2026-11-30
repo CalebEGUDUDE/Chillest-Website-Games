@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en-us">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes">
+  <title>Casualties Unknown Mobile</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #181516;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    #unity-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+    }
+    #unity-canvas {
+      width: 100%;
+      height: 100%;
+      background: #181516;
+      display: block;
+    }
+    /* Fullscreen Loading Overlay */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 18, 19, 0.96);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 20px;
+    }
+    .loader-card {
+      width: 100%;
+      max-width: 480px;
+      background: #252122;
+      border: 1px solid #3c3638;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+    .loader-title {
+      margin: 0 0 6px 0;
+      font-size: 18px;
+      font-weight: 600;
+      color: #fff;
+    }
+    #load-status {
+      font-size: 13px;
+      color: #ffd166;
+      margin-bottom: 14px;
+      min-height: 18px;
+      word-break: break-word;
+    }
+    #unity-progress-bar-empty {
+      width: 100%;
+      height: 12px;
+      background: #141213;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #444;
+      margin-bottom: 16px;
+    }
+    #unity-progress-bar-full {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #4cc9f0, #4895ef);
+      transition: width 0.15s ease;
+    }
+    /* Live File Download Checklist */
+    #file-list {
+      max-height: 240px;
+      overflow-y: auto;
+      background: #181516;
+      border: 1px solid #332e30;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+    }
+    .file-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 0;
+      border-bottom: 1px solid #262223;
+      color: #aaa;
+    }
+    .file-row:last-child {
+      border-bottom: none;
+    }
+    .file-row.downloading {
+      color: #4cc9f0;
+    }
+    .file-row.done {
+      color: #80ed99;
+    }
+    .file-row.error {
+      color: #ff6b6b;
+    }
+    /* Subtle Floating Fullscreen Button */
+    #unity-fullscreen-button {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      z-index: 10;
+      background: rgba(30, 27, 28, 0.75);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+      display: none;
+    }
+    #unity-fullscreen-button:hover {
+      background: rgba(60, 55, 57, 0.9);
+    }
+  </style>
+</head>
+<body>
+  <div id="unity-container">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+  </div>
+
+  <div id="loading-overlay">
+    <div class="loader-card">
+      <h2 class="loader-title">Casualties Unknown Mobile</h2>
+      <div id="load-status">Initializing connection to GitHub...</div>
+      <div id="unity-progress-bar-empty">
+        <div id="unity-progress-bar-full"></div>
+      </div>
+      <div id="file-list"></div>
+    </div>
+  </div>
+
+  <button id="unity-fullscreen-button" title="Toggle Fullscreen">Fullscreen</button>
+
+  <script>
+    const REPO_RAW_BASE = "https://raw.githubusercontent.com/chillest-git-off/CasualtiesUnknown-WebGL/main";
+
+    const DATA_PARTS = [
+      "Build/HTML5-Verified.data.part0",
+      "Build/HTML5-Verified.data.part1",
+      "Build/HTML5-Verified.data.part2",
+      "Build/HTML5-Verified.data.part3",
+      "Build/HTML5-Verified.data.part4",
+      "Build/HTML5-Verified.data.part5",
+      "Build/HTML5-Verified.data.part6"
+    ];
+
+    const WASM_PARTS = [
+      "Build/HTML5-Verified.wasm.part0",
+      "Build/HTML5-Verified.wasm.part1",
+      "Build/HTML5-Verified.wasm.part2"
+    ];
+
+    const ALL_TRACKED_FILES = [
+      "Build/HTML5-Verified.loader.js",
+      "Build/HTML5-Verified.framework.js",
+      ...WASM_PARTS,
+      ...DATA_PARTS
+    ];
+
+    const loadingOverlay = document.getElementById("loading-overlay");
+    const loadStatus = document.getElementById("load-status");
+    const progressBarFull = document.getElementById("unity-progress-bar-full");
+    const fileListEl = document.getElementById("file-list");
+    const fullscreenButton = document.getElementById("unity-fullscreen-button");
+    const canvas = document.getElementById("unity-canvas");
+
+    // Build initial visual checklist so user immediately sees all files to be downloaded
+    const rowElements = new Map();
+    for (const filePath of ALL_TRACKED_FILES) {
+      const row = document.createElement("div");
+      row.className = "file-row";
+      const shortName = filePath.replace("Build/", "");
+      row.innerHTML = `<span>${shortName}</span><span class="state">Queued</span>`;
+      fileListEl.appendChild(row);
+      rowElements.set(filePath, row);
+    }
+
+    function updateFileRow(filePath, stateText, statusClass) {
+      const row = rowElements.get(filePath);
+      if (!row) return;
+      row.className = `file-row ${statusClass}`;
+      row.querySelector(".state").textContent = stateText;
+      if (statusClass === "downloading") {
+        row.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    }
+
+    // Stream-download a single file with live byte progress
+    async function fetchWithProgress(relPath) {
+      updateFileRow(relPath, "Connecting...", "downloading");
+      const res = await fetch(`${REPO_RAW_BASE}/${relPath}`);
+      if (!res.ok) {
+        updateFileRow(relPath, `Error ${res.status}`, "error");
+        throw new Error(`Failed to fetch ${relPath} (HTTP ${res.status}). Check that your repo is public and pushed.`);
+      }
+
+      const contentLength = Number(res.headers.get("Content-Length")) || 0;
+      const reader = res.body.getReader();
+      const chunks = [];
+      let received = 0;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        received += value.byteLength;
+
+        const mbReceived = (received / (1024 * 1024)).toFixed(1);
+        if (contentLength > 0) {
+          const pct = Math.round((received / contentLength) * 100);
+          updateFileRow(relPath, `${mbReceived} MB (${pct}%)`, "downloading");
+        } else {
+          updateFileRow(relPath, `${mbReceived} MB`, "downloading");
+        }
+      }
+
+      const totalMb = (received / (1024 * 1024)).toFixed(1);
+      updateFileRow(relPath, `Done (${totalMb} MB)`, "done");
+
+      // Combine stream chunks into one ArrayBuffer
+      const merged = new Uint8Array(received);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return merged.buffer;
+    }
+
+    async function fetchAndMergeParts(partPaths, mimeType, label, progressOffset, progressWeight) {
+      let completed = 0;
+      const buffers = await Promise.all(
+        partPaths.map(async (relPath) => {
+          const buf = await fetchWithProgress(relPath);
+          completed++;
+          const overall = progressOffset + (completed / partPaths.length) * progressWeight;
+          progressBarFull.style.width = Math.round(overall * 100) + "%";
+          loadStatus.textContent = `Downloading ${label} (${completed}/${partPaths.length} parts complete)...`;
+          return buf;
+        })
+      );
+
+      return URL.createObjectURL(new Blob(buffers, { type: mimeType }));
+    }
+
+    (async () => {
+      try {
+        // 1. Fetch loader.js & framework.js
+        loadStatus.textContent = "Downloading Unity loader & framework...";
+        const [loaderBuf, frameworkBuf] = await Promise.all([
+          fetchWithProgress("Build/HTML5-Verified.loader.js"),
+          fetchWithProgress("Build/HTML5-Verified.framework.js")
+        ]);
+
+        let loaderCode = new TextDecoder().decode(loaderBuf);
+        loaderCode = loaderCode.replace(/WebAssembly\.instantiateStreaming/g, "undefined");
+
+        const frameworkBlobUrl = URL.createObjectURL(
+          new Blob([frameworkBuf], { type: "application/javascript" })
+        );
+        progressBarFull.style.width = "10%";
+
+        // 2. Download & stitch .wasm (3 parts) and .data (7 parts)
+        loadStatus.textContent = "Downloading WebAssembly chunks...";
+        const wasmBlobUrl = await fetchAndMergeParts(WASM_PARTS, "application/wasm", "WebAssembly", 0.10, 0.25);
+
+        loadStatus.textContent = "Downloading Game Data chunks...";
+        const dataBlobUrl = await fetchAndMergeParts(DATA_PARTS, "application/octet-stream", "Game Data", 0.35, 0.45);
+
+        const config = {
+          dataUrl: dataBlobUrl,
+          frameworkUrl: frameworkBlobUrl,
+          codeUrl: wasmBlobUrl,
+          streamingAssetsUrl: `${REPO_RAW_BASE}/StreamingAssets`,
+          companyName: "HGSoft",
+          productName: "Casualties Unknown Mobile",
+          productVersion: "7.0.1-mobile-v12.4.2",
+        };
+
+        loadStatus.textContent = "Compiling WebAssembly & starting engine...";
+        const script = document.createElement("script");
+        script.textContent = loaderCode;
+        document.body.appendChild(script);
+
+        createUnityInstance(canvas, config, (unityProgress) => {
+          const total = 0.80 + unityProgress * 0.20;
+          progressBarFull.style.width = Math.round(total * 100) + "%";
+          loadStatus.textContent = `Initializing game engine (${Math.round(unityProgress * 100)}%)...`;
+        }).then((unityInstance) => {
+          loadingOverlay.style.display = "none";
+          fullscreenButton.style.display = "block";
+          fullscreenButton.onclick = () => unityInstance.SetFullscreen(1);
+        }).catch((err) => {
+          loadStatus.textContent = "Unity Error: " + err;
+        });
+
+      } catch (err) {
+        loadStatus.textContent = "Error: " + err.message;
+        console.error(err);
+      }
+    })();
+  </script>
+</body>
+</html>

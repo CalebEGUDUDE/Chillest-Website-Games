@@ -1603,8 +1603,8 @@
     "name": "Geometry Dash",
     "raw-name": "geometry-dash",
     "catagory": "Ports",
-    "html": "games/html/PINNED/geometry-dash.html",
-    "icon": "games/icons/PINNED/geometry-dash.png",
+    "html": "games/html/Ports/geometry-dash.html",
+    "icon": "games/icons/Ports/geometry-dash.png",
     "from": "Classroommaxxing"
   },
   {
@@ -2161,5 +2161,37 @@
     "html": "games/html/Slop/nextbot_chase_pac_man_arena.html",
     "icon": "games/icons/placeholder.png",
     "from": "ai"
+  },
+  {
+    "name": "Buster Jam",
+    "raw-name": "buster-jam",
+    "catagory": "Ports",
+    "html": "games/html/Ports/buster-jam.html",
+    "icon": "games/icons/Ports/buster-jam.png",
+    "from": "UGS"
+  },
+  {
+    "name": "Toaster Ball",
+    "raw-name": "toaster-ball",
+    "catagory": "Ports",
+    "html": "games/html/Ports/toaster-ball.html",
+    "icon": "games/icons/Ports/toaster-ball.png",
+    "from": "UGS"
+  },
+  {
+    "name": "Uncanny Cat Golf",
+    "raw-name": "uncanny-cat-golf",
+    "catagory": "Ports",
+    "html": "games/html/Ports/uncanny-cat-golf.html",
+    "icon": "games/icons/Ports/uncanny-cat-golf.png",
+    "from": "UGS"
+  },
+  {
+    "name": "Casualties Unknown",
+    "raw-name": "casualties-unknown",
+    "catagory": "Ports",
+    "html": "games/html/Ports/casualties-unknown.html",
+    "icon": "games/icons/Ports/casualties-unknown.png",
+    "from": "doubleduoYT"
   }
 ]
